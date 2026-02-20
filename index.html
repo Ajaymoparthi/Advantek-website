@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AES — Advantek Engineering Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,600;0,700;1,300&family=Barlow+Condensed:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:       #002244;
+  --navy-deep:  #001530;
+  --navy-mid:   #003366;
+  --navy-light: #0a4080;
+  --navy-pale:  #cfe0f0;
+  --white:      #ffffff;
+  --off-white:  #f4f7fb;
+  --gold:       #C9A227;
+  --gold-light: #f0c84a;
+  --gray:       #6b7e96;
+  --gray-light: #d0dcea;
+  --text-dark:  #0d1e30;
+  --text-mid:   #3a5068;
+  --section-alt:#eef3f9;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { background:var(--white); color:var(--text-dark); font-family:'Barlow',sans-serif; overflow-x:hidden; cursor:none; }
+
+/* ══════════════════════════════════════
+   DIAMOND BRACKET CURSOR SYSTEM
+══════════════════════════════════════ */
+* { cursor: none !important; }
+
+/* ── Sharp diamond tip (snaps to mouse) ── */
+#c-tip {
+  width: 0; height: 0;
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 99999;
+  /* Rotated square = diamond */
+}
+#c-tip::before {
+  content: '';
+  position: absolute;
+  width: 9px; height: 9px;
+  background: var(--gold);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 10px rgba(201,162,39,.9), 0 0 20px rgba(201,162,39,.4);
+  transition: transform .15s, background .15s, width .15s, height .15s;
+}
+#c-tip.hover::before {
+  width: 13px; height: 13px;
+  background: #fff;
+  box-shadow: 0 0 16px rgba(201,162,39,1), 0 0 32px rgba(201,162,39,.5);
+}
+
+/* ── Four corner brackets that orbit the cursor ── */
+#c-brackets {
+  width: 48px; height: 48px;
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 99998;
+  transform: translate(-50%, -50%) rotate(0deg);
+  transition: width .3s cubic-bezier(.34,1.56,.64,1),
+              height .3s cubic-bezier(.34,1.56,.64,1);
+}
+#c-brackets.hover {
+  width: 68px; height: 68px;
+}
+
+/* Each corner bracket = L-shape via borders */
+#c-brackets span {
+  position: absolute;
+  width: 12px; height: 12px;
+  border-color: var(--navy);
+  border-style: solid;
+  transition: border-color .3s, width .3s, height .3s;
+}
+#c-brackets.hover span { border-color: var(--gold); width: 14px; height: 14px; }
+
+#c-brackets span:nth-child(1) { top:0; left:0;       border-width:2px 0 0 2px; }
+#c-brackets span:nth-child(2) { top:0; right:0;      border-width:2px 2px 0 0; }
+#c-brackets span:nth-child(3) { bottom:0; left:0;    border-width:0 0 2px 2px; }
+#c-brackets span:nth-child(4) { bottom:0; right:0;   border-width:0 2px 2px 0; }
+
+/* ── Spinning outer dashed ring (lagged) ── */
+#c-orbit {
+  width: 70px; height: 70px;
+  border: 1px dashed rgba(0,34,68,.2);
+  border-radius: 50%;
+  position: fixed; top: 0; left: 0;
+  pointer-events: none; z-index: 99996;
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: orbitSpin 8s linear infinite;
+  transition: width .4s, height .4s, border-color .4s, opacity .4s;
+  opacity: .6;
+}
+#c-orbit.hover {
+  width: 90px; height: 90px;
+  border-color: rgba(201,162,39,.35);
+  opacity: 1;
+}
+@keyframes orbitSpin { to { rotate: 360deg; } }
+
+/* ── Click ripple ── */
+.c-ripple {
+  position: fixed;
+  width: 6px; height: 6px;
+  border: 1.5px solid var(--gold);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99995;
+  transform: translate(-50%, -50%);
+  animation: rippleOut .55s ease-out forwards;
+}
+@keyframes rippleOut {
+  0%   { width:6px; height:6px; opacity:1; }
+  100% { width:72px; height:72px; opacity:0; }
+}
+
+/* ── Velocity tail — canvas drawn ── */
+#c-canvas {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 99994;
+  opacity: .55;
+}
+
+
+/* ── NAVBAR ── */
+nav.main-nav {
+  position:fixed; top:0; left:0; right:0; z-index:600;
+  padding:14px 50px;
+  background:rgba(255,255,255,.98);
+  backdrop-filter:blur(14px);
+  border-bottom:2.5px solid var(--navy);
+  display:flex; align-items:center; justify-content:space-between;
+  transition:box-shadow .4s;
+}
+nav.main-nav.scrolled { box-shadow:0 4px 28px rgba(0,34,68,.13); }
+
+.nav-logo { display:flex; align-items:center; gap:14px; text-decoration:none; }
+.nav-hex {
+  width:44px; height:44px; background:var(--navy);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Bebas Neue',sans-serif; font-size:16px; color:var(--gold); letter-spacing:1px;
+  animation:hexGlow 4s ease-in-out infinite;
+}
+@keyframes hexGlow { 0%,100%{filter:drop-shadow(0 0 4px rgba(201,162,39,.3))} 50%{filter:drop-shadow(0 0 14px rgba(201,162,39,.7))} }
+.nav-txt .brand { font-family:'Bebas Neue',sans-serif; font-size:21px; color:var(--navy); letter-spacing:2px; line-height:1; }
+.nav-txt .sub   { font-size:9px; letter-spacing:3px; color:var(--gold); text-transform:uppercase; font-weight:700; }
+
+.nav-links { display:flex; gap:30px; list-style:none; }
+.nav-links a { text-decoration:none; color:var(--text-mid); font-size:11.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; position:relative; padding-bottom:3px; transition:color .3s; }
+.nav-links a::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:var(--navy); transform:scaleX(0); transition:transform .3s; }
+.nav-links a:hover { color:var(--navy); }
+.nav-links a:hover::after { transform:scaleX(1); }
+
+.nav-btn { background:var(--navy); color:#fff; padding:10px 24px; border:none; font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:none; position:relative; overflow:hidden; transition:background .3s; }
+.nav-btn::before { content:''; position:absolute; inset:0; background:var(--gold); transform:translateX(-100%); transition:transform .3s; z-index:0; }
+.nav-btn span { position:relative; z-index:1; }
+.nav-btn:hover::before { transform:translateX(0); }
+.nav-btn:hover { color:var(--navy); }
+
+/* ── HERO ── */
+.hero {
+  min-height:100vh; padding-top:72px;
+  position:relative; overflow:hidden;
+  display:flex; align-items:center;
+}
+.hero::before { content:''; position:absolute; top:0; right:0; bottom:0; width:46%; background:var(--navy); clip-path:polygon(14% 0%,100% 0%,100% 100%,0% 100%); z-index:0; }
+.hero-grid { position:absolute; inset:0; background-image:linear-gradient(rgba(0,34,68,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,34,68,.05) 1px,transparent 1px); background-size:55px 55px; animation:gridDrift 20s linear infinite; z-index:0; }
+@keyframes gridDrift { from{background-position:0 0} to{background-position:55px 55px} }
+.hero-ring { position:absolute; border-radius:50%; border:1px solid rgba(201,162,39,.1); right:-80px; top:50%; transform:translateY(-50%); animation:rp 4s ease-in-out infinite; }
+.hero-ring:nth-child(2){width:480px;height:480px;animation-delay:0s}
+.hero-ring:nth-child(3){width:700px;height:700px;animation-delay:.9s}
+.hero-ring:nth-child(4){width:920px;height:920px;animation-delay:1.8s}
+@keyframes rp { 0%,100%{opacity:.07} 50%{opacity:.28} }
+
+.hero-inner { position:relative; z-index:10; width:100%; max-width:1400px; margin:0 auto; padding:80px 60px; display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center; }
+
+.hero-badge { display:inline-flex; align-items:center; gap:10px; background:rgba(0,34,68,.06); border:1px solid rgba(0,34,68,.14); padding:7px 16px; font-size:10px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:var(--navy); margin-bottom:26px; animation:fu .7s ease forwards; opacity:0; }
+.dot { width:6px; height:6px; background:var(--gold); border-radius:50%; animation:blink 1.5s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
+
+h1.hero-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(64px,9vw,118px); line-height:.93; letter-spacing:-1px; margin-bottom:22px; animation:fu .7s .15s ease forwards; opacity:0; }
+.l1{color:var(--navy);display:block} .l2{color:var(--navy-mid);display:block} .l3{color:var(--gold);display:block}
+
+.hero-desc { font-size:16px; font-weight:300; color:var(--text-mid); line-height:1.85; max-width:490px; margin-bottom:42px; animation:fu .7s .3s ease forwards; opacity:0; }
+.hero-actions { display:flex; gap:16px; align-items:center; animation:fu .7s .45s ease forwards; opacity:0; }
+@keyframes fu { from{opacity:0;transform:translateY(26px)} to{opacity:1;transform:translateY(0)} }
+
+.btn-navy { background:var(--navy); color:#fff; padding:14px 32px; border:none; font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:none; text-decoration:none; display:inline-block; position:relative; overflow:hidden; transition:all .3s; }
+.btn-navy::after { content:'→'; position:absolute; right:-20px; top:50%; transform:translateY(-50%); font-size:18px; transition:all .3s; opacity:0; }
+.btn-navy:hover { padding-right:50px; background:var(--navy-mid); }
+.btn-navy:hover::after { right:14px; opacity:1; }
+.btn-out { background:transparent; color:var(--navy); padding:14px 28px; border:2px solid var(--navy); font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:none; text-decoration:none; display:inline-block; transition:all .3s; }
+.btn-out:hover { background:var(--navy); color:#fff; }
+
+.hero-right { display:flex; flex-direction:column; gap:16px; animation:fu .7s .55s ease forwards; opacity:0; }
+.h-stat { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); padding:20px 24px; display:flex; align-items:center; gap:18px; transition:all .3s; cursor:none; }
+.h-stat:hover { background:rgba(255,255,255,.13); border-color:rgba(201,162,39,.4); transform:translateX(-5px); }
+.h-stat-ico { font-size:28px; flex-shrink:0; }
+.h-stat-num { font-family:'Bebas Neue',sans-serif; font-size:42px; color:var(--gold); line-height:1; }
+.h-stat-num sup { font-size:17px; color:var(--gold-light); }
+.h-stat-lbl { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:rgba(255,255,255,.5); margin-top:2px; font-weight:600; }
+
+.hero-bottom { position:absolute; bottom:0; left:0; right:0; background:var(--navy); border-top:3px solid var(--gold); padding:14px 60px; display:flex; gap:48px; align-items:center; z-index:10; }
+.hb { display:flex; align-items:center; gap:12px; }
+.hb-ico { font-size:18px; }
+.hb-t { font-size:10px; color:rgba(255,255,255,.5); letter-spacing:1px; text-transform:uppercase; }
+.hb-v { font-size:13px; color:#fff; font-weight:600; }
+
+/* ── SECTIONS ── */
+.section-wrap { max-width:1400px; margin:0 auto; padding:0 60px; }
+.section-tag { font-size:10px; letter-spacing:4px; text-transform:uppercase; color:var(--gold); font-weight:700; display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.section-tag::before { content:''; display:block; width:28px; height:2px; background:var(--navy); }
+.section-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(40px,5.5vw,76px); line-height:.95; letter-spacing:-.5px; color:var(--navy); margin-bottom:18px; }
+.accent { color:var(--gold); }
+
+.reveal { opacity:0; transform:translateY(30px); transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1); }
+.reveal.vis { opacity:1; transform:none; }
+.d1{transition-delay:.1s} .d2{transition-delay:.2s} .d3{transition-delay:.3s} .d4{transition-delay:.4s}
+
+/* ── ABOUT ── */
+.about { padding:110px 0; background:var(--white); }
+.about-grid { display:grid; grid-template-columns:1fr 1fr; gap:90px; align-items:center; }
+.about-desc { font-size:16px; color:var(--text-mid); line-height:1.85; font-weight:300; margin-bottom:18px; }
+.iso-badge { display:inline-flex; align-items:center; gap:16px; background:var(--off-white); border:1px solid var(--navy-pale); border-left:4px solid var(--navy); padding:14px 20px; margin-top:12px; }
+.iso-circle { width:44px; height:44px; background:var(--navy); border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Bebas Neue',sans-serif; font-size:13px; color:var(--gold); flex-shrink:0; }
+.iso-text .main { font-weight:700; font-size:14px; color:var(--navy); }
+.iso-text .sub  { font-size:11px; color:var(--gray); margin-top:2px; }
+.about-cards { display:flex; flex-direction:column; gap:16px; }
+.about-card { background:var(--off-white); border:1px solid var(--gray-light); border-left:4px solid transparent; padding:26px 30px; position:relative; overflow:hidden; transition:all .35s; cursor:none; }
+.about-card:hover { border-left-color:var(--navy); background:var(--white); box-shadow:0 8px 28px rgba(0,34,68,.09); transform:translateX(5px); }
+.ac-num { position:absolute; right:-6px; top:-6px; font-family:'Bebas Neue',sans-serif; font-size:90px; color:rgba(0,34,68,.04); line-height:1; }
+.ac-title { font-family:'Barlow Condensed',sans-serif; font-size:18px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--navy); margin-bottom:9px; }
+.ac-text { font-size:13px; color:var(--text-mid); line-height:1.7; }
+
+/* ── CAPABILITIES ── */
+.capabilities { padding:110px 0; background:var(--navy); }
+.capabilities .section-title { color:var(--white); }
+.capabilities .section-tag::before { background:var(--gold); }
+.cap-header { display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:end; margin-bottom:60px; }
+.cap-intro { font-size:15px; color:rgba(255,255,255,.55); line-height:1.85; font-weight:300; max-width:460px; }
+.cap-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+.cap-card { background:rgba(255,255,255,.04); padding:34px 26px; border:1px solid rgba(255,255,255,.07); position:relative; overflow:hidden; transition:all .4s; cursor:none; }
+.cap-card::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--gold); transform:scaleX(0); transition:transform .4s; }
+.cap-card:hover { background:rgba(255,255,255,.09); border-color:rgba(201,162,39,.3); transform:translateY(-6px); }
+.cap-card:hover::after { transform:scaleX(1); }
+.cap-num { font-family:'Bebas Neue',sans-serif; font-size:58px; color:rgba(255,255,255,.05); line-height:1; margin-bottom:12px; transition:color .4s; }
+.cap-card:hover .cap-num { color:rgba(201,162,39,.13); }
+.cap-icon { width:42px; height:42px; color:var(--gold); margin-bottom:14px; }
+.cap-title { font-family:'Barlow Condensed',sans-serif; font-size:18px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:#fff; margin-bottom:11px; }
+.cap-desc { font-size:13px; color:rgba(255,255,255,.52); line-height:1.7; }
+.cap-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:16px; }
+.cap-tag { font-size:9px; letter-spacing:1.5px; text-transform:uppercase; padding:4px 10px; border:1px solid rgba(201,162,39,.28); color:var(--gold); font-weight:600; }
+
+/* ── PROJECTS ── */
+.projects { padding:110px 0; background:var(--section-alt); }
+.proj-header { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:52px; }
+.proj-sub { max-width:340px; font-size:14px; color:var(--text-mid); line-height:1.8; }
+.proj-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.proj-card { background:var(--white); border:1px solid var(--gray-light); overflow:hidden; transition:all .35s; cursor:none; }
+.proj-card:hover { transform:translateY(-6px); box-shadow:0 14px 42px rgba(0,34,68,.12); border-color:var(--navy); }
+.proj-card.feat { grid-column:span 2; }
+.proj-bar-wrap { height:4px; background:var(--navy-pale); overflow:hidden; }
+.proj-bar { height:100%; background:linear-gradient(90deg,var(--navy),var(--navy-light)); transition:width 1.4s ease; }
+.proj-head { padding:20px 24px 0; display:flex; justify-content:space-between; align-items:flex-start; }
+.proj-org { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--gray); font-weight:600; }
+.badge { font-size:9px; letter-spacing:1.5px; text-transform:uppercase; padding:4px 11px; font-weight:700; }
+.badge.done { background:rgba(0,34,68,.07); color:var(--navy); border:1px solid rgba(0,34,68,.18); }
+.badge.live { background:rgba(201,162,39,.1); color:var(--gold); border:1px solid rgba(201,162,39,.35); animation:lv 2s infinite; }
+@keyframes lv { 0%,100%{opacity:1} 50%{opacity:.5} }
+.proj-body { padding:14px 24px 24px; }
+.proj-title { font-family:'Barlow Condensed',sans-serif; font-size:20px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; color:var(--navy); margin-bottom:9px; }
+.proj-desc { font-size:13px; color:var(--text-mid); line-height:1.7; }
+.proj-metric { margin-top:18px; padding-top:16px; border-top:1px solid var(--gray-light); display:flex; align-items:center; gap:14px; }
+.metric-big { font-family:'Bebas Neue',sans-serif; font-size:36px; color:var(--navy); line-height:1; }
+.metric-lbl { font-size:10px; color:var(--gray); letter-spacing:1px; text-transform:uppercase; }
+
+/* ── SERVICES ── */
+.services { padding:110px 0; background:var(--white); }
+.srv-layout { display:grid; grid-template-columns:310px 1fr; gap:70px; align-items:start; }
+.srv-nav { position:sticky; top:90px; }
+.srv-tab { padding:17px 20px; border-left:3px solid var(--gray-light); margin-bottom:4px; cursor:none; transition:all .3s; }
+.srv-tab:hover, .srv-tab.active { border-left-color:var(--navy); background:var(--off-white); }
+.srv-tab-title { font-family:'Barlow Condensed',sans-serif; font-size:17px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--gray); transition:color .3s; }
+.srv-tab.active .srv-tab-title, .srv-tab:hover .srv-tab-title { color:var(--navy); }
+.srv-tab-sub { font-size:11px; color:var(--gray-light); margin-top:3px; }
+.srv-tab.active .srv-tab-sub { color:var(--gold); }
+.srv-content { display:none; animation:fadeIn .4s ease; }
+.srv-content.active { display:block; }
+@keyframes fadeIn { from{opacity:0;transform:translateX(14px)} to{opacity:1;transform:translateX(0)} }
+.srv-title { font-family:'Bebas Neue',sans-serif; font-size:52px; color:var(--navy); line-height:1; margin-bottom:18px; }
+.srv-desc { font-size:15px; color:var(--text-mid); line-height:1.85; font-weight:300; margin-bottom:34px; }
+.srv-feats { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.srv-feat { background:var(--off-white); border:1px solid var(--gray-light); border-left:3px solid transparent; padding:20px; transition:border-color .3s; }
+.srv-feat:hover { border-left-color:var(--navy); border-color:var(--navy-pale); }
+.srv-feat-title { font-size:12px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--navy); margin-bottom:7px; }
+.srv-feat-text { font-size:13px; color:var(--text-mid); line-height:1.6; }
+
+/* ── PARTNERS ── */
+.partners { padding:56px 0; background:var(--navy-deep); border-top:3px solid var(--gold); }
+.partners-lbl { text-align:center; font-size:9px; letter-spacing:4px; text-transform:uppercase; color:rgba(255,255,255,.3); margin-bottom:32px; font-weight:700; }
+.partners-row { display:flex; gap:52px; align-items:center; justify-content:center; flex-wrap:wrap; }
+.partner-nm { font-family:'Bebas Neue',sans-serif; font-size:25px; color:rgba(255,255,255,.18); letter-spacing:3px; cursor:none; transition:color .3s; }
+.partner-nm:hover { color:var(--gold); }
+
+/* ── TESTIMONIALS ── */
+.testimonials { padding:110px 0; background:var(--section-alt); overflow:hidden; }
+.testi-track { display:flex; gap:22px; animation:slide 28s linear infinite; width:max-content; }
+.testi-track:hover { animation-play-state:paused; }
+@keyframes slide { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+.testi-card { background:var(--white); border:1px solid var(--gray-light); padding:30px; width:390px; flex-shrink:0; position:relative; transition:box-shadow .3s; }
+.testi-card:hover { box-shadow:0 8px 28px rgba(0,34,68,.1); }
+.testi-card::before { content:'"'; position:absolute; top:14px; right:18px; font-family:'Bebas Neue',sans-serif; font-size:76px; color:rgba(0,34,68,.04); line-height:1; }
+.testi-text { font-size:13.5px; color:var(--text-mid); line-height:1.8; font-style:italic; margin-bottom:20px; }
+.testi-author { display:flex; align-items:center; gap:12px; }
+.testi-av { width:40px; height:40px; background:var(--navy); border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Bebas Neue',sans-serif; font-size:15px; color:var(--gold); flex-shrink:0; }
+.testi-name { font-weight:700; font-size:13px; color:var(--navy); }
+.testi-role { font-size:9px; color:var(--gold); letter-spacing:1px; text-transform:uppercase; margin-top:2px; font-weight:700; }
+
+/* ── CONTACT ── */
+.contact { padding:110px 0; background:var(--navy); }
+.contact .section-title { color:var(--white); }
+.contact .section-tag::before { background:var(--gold); }
+.contact-grid { display:grid; grid-template-columns:1fr 1fr; gap:80px; }
+.contact-desc { font-size:15px; color:rgba(255,255,255,.55); line-height:1.85; font-weight:300; margin-bottom:40px; }
+.c-items { display:flex; flex-direction:column; gap:22px; }
+.c-item { display:flex; align-items:flex-start; gap:16px; }
+.c-icon { width:46px; height:46px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:18px; color:var(--gold); }
+.c-lbl { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:3px; font-weight:700; }
+.c-val { font-size:14px; color:rgba(255,255,255,.75); font-weight:300; }
+.c-form { display:flex; flex-direction:column; gap:16px; }
+.f-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.f-grp { display:flex; flex-direction:column; gap:6px; }
+.f-grp label { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:rgba(255,255,255,.4); font-weight:700; }
+.f-grp input,.f-grp select,.f-grp textarea { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:#fff; padding:12px 15px; font-family:'Barlow',sans-serif; font-size:14px; outline:none; transition:border-color .3s; resize:none; cursor:none; }
+.f-grp input::placeholder,.f-grp textarea::placeholder { color:rgba(255,255,255,.22); }
+.f-grp input:focus,.f-grp select:focus,.f-grp textarea:focus { border-color:var(--gold); }
+.f-grp select option { background:var(--navy-deep); }
+.f-submit { background:var(--gold); color:var(--navy); padding:15px 34px; border:none; font-family:'Barlow Condensed',sans-serif; font-size:14px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:none; transition:background .3s; align-self:flex-start; }
+.f-submit:hover { background:var(--gold-light); }
+
+/* ── FOOTER ── */
+footer { background:var(--navy-deep); border-top:1px solid rgba(255,255,255,.07); padding:52px 60px 34px; }
+.ft-top { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:52px; padding-bottom:44px; margin-bottom:34px; border-bottom:1px solid rgba(255,255,255,.06); }
+.ft-brand p { font-size:13px; color:rgba(255,255,255,.4); line-height:1.7; margin-top:16px; max-width:270px; }
+.ft-col h4 { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--gold); font-weight:700; margin-bottom:16px; }
+.ft-col ul { list-style:none; display:flex; flex-direction:column; gap:9px; }
+.ft-col ul a { font-size:13px; color:rgba(255,255,255,.38); text-decoration:none; transition:color .3s; cursor:none; }
+.ft-col ul a:hover { color:var(--white); }
+.ft-bottom { display:flex; justify-content:space-between; align-items:center; }
+.ft-bottom p { font-size:11px; color:rgba(255,255,255,.22); }
+.ft-soc { display:flex; gap:10px; }
+.soc-btn { width:34px; height:34px; border:1px solid rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.3); font-size:12px; text-decoration:none; transition:all .3s; cursor:none; }
+.soc-btn:hover { border-color:var(--gold); color:var(--gold); }
+
+/* Toast */
+.toast { position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(100px); background:var(--navy); color:#fff; padding:14px 26px; font-weight:700; font-size:13px; letter-spacing:1px; z-index:9999; transition:transform .4s; pointer-events:none; border-left:4px solid var(--gold); }
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+/* Side nav dots */
+.nav-dots { position:fixed; right:18px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:10px; z-index:400; }
+.nd { width:8px; height:8px; border-radius:50%; background:rgba(0,34,68,.18); border:1px solid rgba(0,34,68,.25); cursor:none; transition:all .3s; position:relative; }
+.nd.active { background:var(--navy); transform:scale(1.5); }
+.nd:hover .ndl { opacity:1; }
+.ndl { position:absolute; right:17px; top:50%; transform:translateY(-50%); font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-mid); white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .3s; background:var(--white); padding:2px 7px; border:1px solid var(--gray-light); }
+
+/* ── RESPONSIVE ── */
+@media(max-width:1024px){
+  .hero-inner { grid-template-columns:1fr; padding:50px 24px 140px; }
+  .hero::before { display:none; }
+  .hero-right { display:none; }
+  .about-grid,.cap-header,.contact-grid,.srv-layout,.ft-top { grid-template-columns:1fr; gap:34px; }
+  .cap-grid,.proj-grid { grid-template-columns:1fr 1fr; }
+  .proj-card.feat { grid-column:span 1; }
+  nav.main-nav { padding:12px 20px; }
+  .nav-links { display:none; }
+  .section-wrap { padding:0 22px; }
+  .nav-dots { display:none; }
+  .hero-bottom { padding:14px 22px; flex-wrap:wrap; gap:18px; }
+  footer { padding:36px 22px 22px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Diamond Bracket Cursor -->
+<canvas id="c-canvas"></canvas>
+<div id="c-orbit"></div>
+<div id="c-brackets"><span></span><span></span><span></span><span></span></div>
+<div id="c-tip"></div>
+<div class="toast" id="toast"></div>
+
+<!-- Side Nav Dots -->
+<nav class="nav-dots">
+  <div class="nd active" data-s="hero"><span class="ndl">Home</span></div>
+  <div class="nd" data-s="about"><span class="ndl">About</span></div>
+  <div class="nd" data-s="capabilities"><span class="ndl">Capabilities</span></div>
+  <div class="nd" data-s="projects"><span class="ndl">Projects</span></div>
+  <div class="nd" data-s="services"><span class="ndl">Services</span></div>
+  <div class="nd" data-s="contact"><span class="ndl">Contact</span></div>
+</nav>
+
+<!-- NAVBAR -->
+<nav class="main-nav" id="mainNav">
+  <a href="#hero" class="nav-logo">
+    <div class="nav-hex">AES</div>
+    <div class="nav-txt"><span class="brand">ADVANTEK</span><span class="sub">Engineering Solutions</span></div>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#capabilities">Capabilities</a></li>
+    <li><a href="#projects">Projects</a></li>
+    <li><a href="#services">Services</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <button class="nav-btn" onclick="s2('contact')"><span>Get in Touch</span></button>
+</nav>
+
+<!-- HERO -->
+<section id="hero" class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-ring"></div><div class="hero-ring"></div><div class="hero-ring"></div>
+  <div class="hero-inner">
+    <div>
+      <div class="hero-badge"><div class="dot"></div>ISO Certified · Naval Engineering Excellence · India 🇮🇳</div>
+      <h1 class="hero-title"><span class="l1">Powering</span><span class="l2">Naval</span><span class="l3">Superiority</span></h1>
+      <p class="hero-desc">India's premier partner for advanced naval systems, defense innovations, and mission-critical shipbuilding — trusted by DRDO, NSTL, and the Indian Navy.</p>
+      <div class="hero-actions">
+        <a href="#capabilities" class="btn-navy">Explore Capabilities</a>
+        <a href="#projects" class="btn-out">View Projects</a>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="h-stat"><div class="h-stat-ico">⚓</div><div><div class="h-stat-num"><span class="cu" data-t="5">0</span><sup>+</sup></div><div class="h-stat-lbl">Years of Excellence</div></div></div>
+      <div class="h-stat"><div class="h-stat-ico">🏅</div><div><div class="h-stat-num"><span class="cu" data-t="35">0</span><sup>+</sup></div><div class="h-stat-lbl">Years Expert Leadership</div></div></div>
+      <div class="h-stat"><div class="h-stat-ico">💼</div><div><div class="h-stat-num">₹<span class="cu" data-t="400">0</span><sup>Cr</sup></div><div class="h-stat-lbl">Financial Backing</div></div></div>
+      <div class="h-stat"><div class="h-stat-ico">🇮🇳</div><div><div class="h-stat-num"><span class="cu" data-t="100">0</span><sup>%</sup></div><div class="h-stat-lbl">Indigenous Development</div></div></div>
+    </div>
+  </div>
+  <div class="hero-bottom">
+    <div class="hb"><div class="hb-ico">⚓</div><div><div class="hb-t">Primary Clients</div><div class="hb-v">DRDO · NSTL · Indian Navy</div></div></div>
+    <div class="hb"><div class="hb-ico">📍</div><div><div class="hb-t">HQ Location</div><div class="hb-v">Hyderabad, Telangana</div></div></div>
+    <div class="hb"><div class="hb-ico">🏅</div><div><div class="hb-t">Certifications</div><div class="hb-v">ISO · NABL · Atmanirbhar</div></div></div>
+    <div class="hb"><div class="hb-ico">🌐</div><div><div class="hb-t">Global Sourcing</div><div class="hb-v">UK · Singapore · Russia · Germany</div></div></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" class="about">
+  <div class="section-wrap">
+    <div class="about-grid">
+      <div>
+        <div class="section-tag reveal">Our Foundation</div>
+        <h2 class="section-title reveal d1">Built for<br><span class="accent">Mission-Critical</span><br>Excellence</h2>
+        <p class="about-desc reveal d2">Advantek Engineering Solutions is an ISO-certified firm with over 5 years delivering advanced solutions for defense, power, and automation. Led by R.V. Jhansi Rao (35 years expertise) and KSV Anand Verma (18 years industrial automation), we deliver innovation across DRDO, NSTL, and Indian Navy programs.</p>
+        <p class="about-desc reveal d3">Financially backed by Grip Strapping Solutions — a ₹400 Crore turnover company — Advantek offers unmatched stability and scalability for high-stakes naval projects.</p>
+        <div class="iso-badge reveal d4">
+          <div class="iso-circle">ISO</div>
+          <div class="iso-text"><div class="main">ISO Certified Organization</div><div class="sub">Quality Management System · Naval Engineering Standards</div></div>
+        </div>
+      </div>
+      <div class="about-cards reveal d2">
+        <div class="about-card"><div class="ac-num">01</div><div class="ac-title">Expert Leadership</div><div class="ac-text">R.V. Jhansi Rao brings 35 years of deep expertise in naval and defense systems. KSV Anand Verma adds 18 years of industrial automation mastery — a combined legacy of 53+ years steering mission-critical projects.</div></div>
+        <div class="about-card"><div class="ac-num">02</div><div class="ac-title">Atmanirbhar Vision</div><div class="ac-text">Committed to indigenous R&D and reducing import reliance — from replacing Russian transducers to 100% domestically developed towing tank systems. We build India's self-reliance in naval engineering.</div></div>
+        <div class="about-card"><div class="ac-num">03</div><div class="ac-title">Financial Strength</div><div class="ac-text">Supported by Grip Strapping Solutions with ₹400 Crore turnover, ensuring project continuity, scalability, and long-term lifecycle support for every naval engagement.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CAPABILITIES -->
+<section id="capabilities" class="capabilities">
+  <div class="section-wrap">
+    <div class="cap-header">
+      <div>
+        <div class="section-tag reveal">What We Do</div>
+        <h2 class="section-title reveal d1">Core Naval<br>Engineering<br>Capabilities</h2>
+      </div>
+      <p class="cap-intro reveal d2">From sea trials and power systems to autonomous defense innovations, we deliver end-to-end solutions across the full spectrum of naval operations.</p>
+    </div>
+    <div class="cap-grid">
+      <div class="cap-card reveal"><div class="cap-num">01</div><svg class="cap-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 36L24 8L42 36H6Z"/><path d="M24 8v28M6 36h36"/><circle cx="24" cy="28" r="4"/></svg><div class="cap-title">Sea Trials & Power Systems</div><div class="cap-desc">Advanced power measurement and servo-hydraulic solutions ensuring operational efficiency and precision control in challenging marine environments.</div><div class="cap-tags"><span class="cap-tag">Power Measurement</span><span class="cap-tag">Servo-Hydraulic</span><span class="cap-tag">Mission Critical</span></div></div>
+      <div class="cap-card reveal d1"><div class="cap-num">02</div><svg class="cap-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="16" width="32" height="20" rx="2"/><path d="M16 16V12a8 8 0 0116 0v4"/><circle cx="24" cy="26" r="3"/><path d="M24 29v4"/></svg><div class="cap-title">Defense & Naval Innovations</div><div class="cap-desc">Auto-pilot systems, fin control, wake rack applications, high-speed tow tank carriages, and real-time DASS monitoring for naval research.</div><div class="cap-tags"><span class="cap-tag">Auto-Pilot</span><span class="cap-tag">DASS</span><span class="cap-tag">UAV Control</span></div></div>
+      <div class="cap-card reveal d2"><div class="cap-num">03</div><svg class="cap-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 40V24L24 8l16 16v16H8Z"/><path d="M18 40v-8h12v8M24 8v32"/></svg><div class="cap-title">Fabrication Services</div><div class="cap-desc">Subcontractor for L&T and leading shipbuilders, delivering structural fabrication and component manufacturing through our Hyderabad facility.</div><div class="cap-tags"><span class="cap-tag">L&T Partnership</span><span class="cap-tag">Structural</span><span class="cap-tag">CNC</span></div></div>
+      <div class="cap-card reveal d1"><div class="cap-num">04</div><svg class="cap-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="24" cy="24" r="16"/><path d="M24 8v32M8 24h32M12 12l24 24M36 12L12 36"/></svg><div class="cap-title">Repair & Maintenance</div><div class="cap-desc">CNC-equipped workshops handling substations, motors, drives, PLCs, SCADA, and sensors for rapid upgrades and continuous naval operation.</div><div class="cap-tags"><span class="cap-tag">CNC Workshop</span><span class="cap-tag">SCADA</span><span class="cap-tag">PLC Systems</span></div></div>
+      <div class="cap-card reveal d2"><div class="cap-num">05</div><svg class="cap-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M24 4L4 16v16l20 12 20-12V16L24 4Z"/><path d="M4 16l20 12 20-12M24 28v16"/></svg><div class="cap-title">NABL Certified Calibration</div><div class="cap-desc">Highly accurate calibration through NABL-accredited laboratories ensuring all ship systems meet stringent national and international standards.</div><div class="cap-tags"><span class="cap-tag">NABL Accredited</span><span class="cap-tag">Instrumentation</span><span class="cap-tag">ISO Standards</span></div></div>
+      <div class="cap-card reveal d3"><div class="cap-num">06</div><svg class="cap-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="36" height="36" rx="3"/><path d="M6 18h36M18 6v36"/><circle cx="30" cy="30" r="6"/></svg><div class="cap-title">Comprehensive Supply</div><div class="cap-desc">Full-range electrical, navigation, and safety spares. Global sourcing of Russian-manufactured and OEM obsolete parts from UK, Singapore, Hong Kong, and Germany.</div><div class="cap-tags"><span class="cap-tag">Marine Spares</span><span class="cap-tag">Russian OEM</span><span class="cap-tag">Global Sourcing</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PROJECTS -->
+<section id="projects" class="projects">
+  <div class="section-wrap">
+    <div class="proj-header">
+      <div><div class="section-tag reveal">Track Record</div><h2 class="section-title reveal d1">Key Projects<br><span class="accent">Executed</span></h2></div>
+      <p class="proj-sub reveal d2">A proven legacy of mission-critical engineering for India's premier defense and naval organizations.</p>
+    </div>
+    <div class="proj-grid">
+      <div class="proj-card feat reveal"><div class="proj-bar-wrap"><div class="proj-bar" style="width:100%"></div></div><div class="proj-head"><div class="proj-org">NSTL · Hydrodynamics</div><span class="badge done">Completed</span></div><div class="proj-body"><div class="proj-title">High-Speed Towing Tank Upgradation</div><div class="proj-desc">100% indigenization — cutting-edge carriage systems and indigenous control electronics designed and built entirely in India, increasing speed from 3 to 20 m/s.</div><div class="proj-metric"><div class="metric-big">3→20</div><div><div class="metric-lbl">Speed Enhancement (m/s)</div><div style="font-size:12px;color:var(--gray);margin-top:2px">6.7× performance improvement</div></div></div></div></div>
+      <div class="proj-card reveal d1"><div class="proj-bar-wrap"><div class="proj-bar" style="width:90%"></div></div><div class="proj-head"><div class="proj-org">NSTL · SMB</div><span class="badge done">Completed</span></div><div class="proj-body"><div class="proj-title">SMB Operation & Maintenance</div><div class="proj-desc">Successful execution including CMMC and Wave Generation System (WGS), delivering comprehensive operational capability.</div><div class="proj-metric"><div class="metric-big">WGS</div><div><div class="metric-lbl">Wave Generation System</div></div></div></div></div>
+      <div class="proj-card reveal d2"><div class="proj-bar-wrap"><div class="proj-bar" style="width:85%"></div></div><div class="proj-head"><div class="proj-org">Indian Navy</div><span class="badge done">Completed</span></div><div class="proj-body"><div class="proj-title">Fin Stabilization System</div><div class="proj-desc">Complete fin stabilization system for scaled-down ship models enabling precise hydrodynamic testing.</div><div class="proj-metric"><div class="metric-big">FSS</div><div><div class="metric-lbl">Fin Stabilization System</div></div></div></div></div>
+      <div class="proj-card reveal d1"><div class="proj-bar-wrap"><div class="proj-bar" style="width:80%"></div></div><div class="proj-head"><div class="proj-org">NSTL · Fluid Dynamics</div><span class="badge done">Completed</span></div><div class="proj-body"><div class="proj-title">Wake Rack System</div><div class="proj-desc">Developed for surface and submerged scaled ship models, enabling advanced wake measurement capabilities.</div><div class="proj-metric"><div class="metric-big">2×</div><div><div class="metric-lbl">Surface & Submerged Models</div></div></div></div></div>
+      <div class="proj-card reveal d2"><div class="proj-bar-wrap"><div class="proj-bar" style="width:95%"></div></div><div class="proj-head"><div class="proj-org">NSTL · Indigenization</div><span class="badge done">Completed</span></div><div class="proj-body"><div class="proj-title">Pressure Measurement Indigenization</div><div class="proj-desc">Replaced Russian transducers with indigenized equivalents, upgrading DASS for the cavitation tunnel — 100% self-reliance achieved.</div><div class="proj-metric"><div class="metric-big">100%</div><div><div class="metric-lbl">Indigenization Achieved</div></div></div></div></div>
+      <div class="proj-card reveal d3"><div class="proj-bar-wrap"><div class="proj-bar" style="width:65%;background:linear-gradient(90deg,var(--gold),var(--gold-light))"></div></div><div class="proj-head"><div class="proj-org">Indian Navy · Active</div><span class="badge live">In Progress</span></div><div class="proj-body"><div class="proj-title">Power Measurement System</div><div class="proj-desc">Designing and building a Power Measurement System for deployment on active Indian naval vessels — currently underway.</div><div class="proj-metric"><div class="metric-big" style="color:var(--gold)">PMS</div><div><div class="metric-lbl">Naval Power Measurement</div></div></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services" class="services">
+  <div class="section-wrap">
+    <div class="section-tag reveal">Complete Offering</div>
+    <h2 class="section-title reveal d1" style="margin-bottom:52px">Engineering<br><span class="accent">Services</span></h2>
+    <div class="srv-layout">
+      <div class="srv-nav">
+        <div class="srv-tab active" onclick="srvSw(0)"><div class="srv-tab-title">Shipbuilding Engineering</div><div class="srv-tab-sub">Structural & Component Services</div></div>
+        <div class="srv-tab" onclick="srvSw(1)"><div class="srv-tab-title">Naval Innovations</div><div class="srv-tab-sub">Defense Technology Systems</div></div>
+        <div class="srv-tab" onclick="srvSw(2)"><div class="srv-tab-title">Supply Solutions</div><div class="srv-tab-sub">Paints, Spares & Coatings</div></div>
+        <div class="srv-tab" onclick="srvSw(3)"><div class="srv-tab-title">Calibration & QA</div><div class="srv-tab-sub">NABL Accredited Testing</div></div>
+      </div>
+      <div>
+        <div class="srv-content active"><div class="srv-title">Comprehensive <span style="color:var(--gold)">Shipbuilding</span></div><p class="srv-desc">From fabrication through final commissioning, our services cover the full vessel lifecycle. Trusted subcontractor for L&T and leading Indian shipyards.</p><div class="srv-feats"><div class="srv-feat"><div class="srv-feat-title">Fabrication</div><div class="srv-feat-text">Sister concern in Hyderabad for structural fabrication and component manufacturing for leading shipbuilders.</div></div><div class="srv-feat"><div class="srv-feat-title">CNC Machining</div><div class="srv-feat-text">Advanced CNC and precision machinery for equipment repairs and custom component production.</div></div><div class="srv-feat"><div class="srv-feat-title">Electrical Systems</div><div class="srv-feat-text">Substations, motors, drives, PLCs, SCADA, and sensor systems installation and maintenance.</div></div><div class="srv-feat"><div class="srv-feat-title">Lifecycle Support</div><div class="srv-feat-text">End-to-end support from design through decommission with 100% in-house capability.</div></div></div></div>
+        <div class="srv-content"><div class="srv-title">Defense <span style="color:var(--gold)">Innovations</span></div><p class="srv-desc">Pioneering technologies for modern naval warfare — from autonomous docking to hydrodynamic test facilities, pushing the boundary of Indian defense engineering.</p><div class="srv-feats"><div class="srv-feat"><div class="srv-feat-title">Auto-Pilot Docking</div><div class="srv-feat-text">Collision-free ship docking using advanced sensor fusion and autonomous control algorithms.</div></div><div class="srv-feat"><div class="srv-feat-title">DASS Platform</div><div class="srv-feat-text">Data Acquisition & System Solutions for real-time performance monitoring across naval platforms.</div></div><div class="srv-feat"><div class="srv-feat-title">UAV Systems</div><div class="srv-feat-text">Remote-control UAV systems for naval reconnaissance and operational support missions.</div></div><div class="srv-feat"><div class="srv-feat-title">Wave Generation</div><div class="srv-feat-text">Advanced wave generation tools for hydrodynamic testing and naval research applications.</div></div></div></div>
+        <div class="srv-content"><div class="srv-title">Supply <span style="color:var(--gold)">Solutions</span></div><p class="srv-desc">A comprehensive supply chain covering paints, coatings, marine spares, and obsolete OEM components. Global procurement across Russia, UK, Singapore, Germany, and Hong Kong.</p><div class="srv-feats"><div class="srv-feat"><div class="srv-feat-title">Marine Coatings</div><div class="srv-feat-text">Water-based, PU, acrylic paints and zinc coatings for steel protection in harsh marine environments.</div></div><div class="srv-feat"><div class="srv-feat-title">Technical Spares</div><div class="srv-feat-text">Full range electrical, instrumentation, navigation, and safety spares for naval facilities.</div></div><div class="srv-feat"><div class="srv-feat-title">Russian OEM Parts</div><div class="srv-feat-text">Proven sourcing of Russian-manufactured and obsolete spares from global markets.</div></div><div class="srv-feat"><div class="srv-feat-title">Fire Safety</div><div class="srv-feat-text">Switches, sensors, and fire extinguisher components supporting operational readiness.</div></div></div></div>
+        <div class="srv-content"><div class="srv-title">NABL <span style="color:var(--gold)">Calibration</span></div><p class="srv-desc">Highly accurate calibration through NABL-accredited laboratories. All ship systems validated to meet national and international performance standards.</p><div class="srv-feats"><div class="srv-feat"><div class="srv-feat-title">Instrument Calibration</div><div class="srv-feat-text">Precision calibration to national and international traceability standards.</div></div><div class="srv-feat"><div class="srv-feat-title">System Validation</div><div class="srv-feat-text">Complete ship system validation ensuring all components meet stringent naval operational requirements.</div></div><div class="srv-feat"><div class="srv-feat-title">NABL Accreditation</div><div class="srv-feat-text">Accredited laboratory services recognized across defense and shipbuilding sectors.</div></div><div class="srv-feat"><div class="srv-feat-title">Quality Assurance</div><div class="srv-feat-text">QA protocols aligned with ISO standards and naval engineering best practices.</div></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PARTNERS -->
+<div class="partners">
+  <div class="partners-lbl">Trusted By India's Premier Defense & Naval Organizations</div>
+  <div class="partners-row">
+    <div class="partner-nm">DRDO</div>
+    <div class="partner-nm">NSTL</div>
+    <div class="partner-nm">Indian Navy</div>
+    <div class="partner-nm">L&amp;T</div>
+    <div class="partner-nm">Grip Strapping</div>
+    <div class="partner-nm">NABL</div>
+  </div>
+</div>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials">
+  <div class="section-wrap" style="margin-bottom:46px">
+    <div class="section-tag reveal">What They Say</div>
+    <h2 class="section-title reveal d1">Client<br><span class="accent">Testimonials</span></h2>
+  </div>
+  <div style="overflow:hidden;margin:0 -60px">
+    <div class="testi-track">
+      <div class="testi-card"><p class="testi-text">Advantek's expertise in servo-hydraulic systems transformed our sea trial capabilities. Their deep knowledge of naval requirements is unparalleled in the industry.</p><div class="testi-author"><div class="testi-av">SR</div><div><div class="testi-name">Cdr. S. Raghavan (Retd.)</div><div class="testi-role">Naval Systems Engineer</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">The indigenization of pressure measurement systems was executed flawlessly. Replacing Russian components with domestic equivalents while maintaining precision — remarkable work.</p><div class="testi-author"><div class="testi-av">PK</div><div><div class="testi-name">Dr. P. Kumar</div><div class="testi-role">NSTL Research Director</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">AES delivered the high-speed towing tank project on time and exceeded every benchmark. From 3 m/s to 20 m/s — a complete transformation of our research capability.</p><div class="testi-author"><div class="testi-av">VM</div><div><div class="testi-name">V. Murthy</div><div class="testi-role">Hydrodynamics Facility Head</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">Their NABL calibration services ensure our instruments meet the highest standards. ISO certification gives us confidence in every measurement deployed on naval systems.</p><div class="testi-author"><div class="testi-av">RJ</div><div><div class="testi-name">R.V. Jhansi Rao</div><div class="testi-role">AES Managing Partner</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">The fin stabilization system designed by Advantek for our scaled models performs beyond all expectations. Their understanding of hydrodynamic requirements is truly exceptional.</p><div class="testi-author"><div class="testi-av">AS</div><div><div class="testi-name">A. Sharma</div><div class="testi-role">Senior Naval Architect</div></div></div></div>
+      <!-- duplicates for seamless loop -->
+      <div class="testi-card"><p class="testi-text">Advantek's expertise in servo-hydraulic systems transformed our sea trial capabilities. Their deep knowledge of naval requirements is unparalleled in the industry.</p><div class="testi-author"><div class="testi-av">SR</div><div><div class="testi-name">Cdr. S. Raghavan (Retd.)</div><div class="testi-role">Naval Systems Engineer</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">The indigenization of pressure measurement systems was executed flawlessly. Replacing Russian components with domestic equivalents while maintaining precision — remarkable work.</p><div class="testi-author"><div class="testi-av">PK</div><div><div class="testi-name">Dr. P. Kumar</div><div class="testi-role">NSTL Research Director</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">AES delivered the high-speed towing tank project on time and exceeded every benchmark. From 3 m/s to 20 m/s — a complete transformation of our research capability.</p><div class="testi-author"><div class="testi-av">VM</div><div><div class="testi-name">V. Murthy</div><div class="testi-role">Hydrodynamics Facility Head</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">Their NABL calibration services ensure our instruments meet the highest standards. ISO certification gives us confidence in every measurement deployed on naval systems.</p><div class="testi-author"><div class="testi-av">RJ</div><div><div class="testi-name">R.V. Jhansi Rao</div><div class="testi-role">AES Managing Partner</div></div></div></div>
+      <div class="testi-card"><p class="testi-text">The fin stabilization system designed by Advantek for our scaled models performs beyond all expectations. Their understanding of hydrodynamic requirements is truly exceptional.</p><div class="testi-author"><div class="testi-av">AS</div><div><div class="testi-name">A. Sharma</div><div class="testi-role">Senior Naval Architect</div></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact" class="contact">
+  <div class="section-wrap">
+    <div class="contact-grid">
+      <div>
+        <div class="section-tag reveal">Get in Touch</div>
+        <h2 class="section-title reveal d1">Ready to<br>Partner<br><span class="accent">With Us?</span></h2>
+        <p class="contact-desc reveal d2">Whether you're seeking defense engineering solutions, naval system upgrades, or supply support — Advantek Engineering Solutions is ready to deliver.</p>
+        <div class="c-items">
+          <div class="c-item reveal d2"><div class="c-icon">📍</div><div><div class="c-lbl">Location</div><div class="c-val">Hyderabad, Telangana, India</div></div></div>
+          <div class="c-item reveal d3"><div class="c-icon">🏢</div><div><div class="c-lbl">Clients</div><div class="c-val">DRDO · NSTL · Indian Navy · L&T</div></div></div>
+          <div class="c-item reveal d4"><div class="c-icon">🏅</div><div><div class="c-lbl">Certifications</div><div class="c-val">ISO Certified · NABL Accredited · Atmanirbhar Partner</div></div></div>
+        </div>
+      </div>
+      <div class="c-form reveal d2">
+        <div class="f-row">
+          <div class="f-grp"><label>Full Name</label><input type="text" placeholder="Your full name" id="cn"></div>
+          <div class="f-grp"><label>Organization</label><input type="text" placeholder="Your organization" id="co"></div>
+        </div>
+        <div class="f-row">
+          <div class="f-grp"><label>Email Address</label><input type="email" placeholder="your@email.com" id="ce"></div>
+          <div class="f-grp"><label>Phone Number</label><input type="tel" placeholder="+91 XXXXX XXXXX" id="cp"></div>
+        </div>
+        <div class="f-grp">
+          <label>Service Area</label>
+          <select id="cs">
+            <option value="">Select service area…</option>
+            <option>Sea Trials & Power Systems</option>
+            <option>Defense & Naval Innovations</option>
+            <option>Fabrication Services</option>
+            <option>Repair & Maintenance</option>
+            <option>NABL Calibration</option>
+            <option>Supply Solutions</option>
+            <option>General Inquiry</option>
+          </select>
+        </div>
+        <div class="f-grp"><label>Project Details</label><textarea rows="5" placeholder="Describe your project requirements, timeline, and objectives…" id="cm"></textarea></div>
+        <button class="f-submit" onclick="handleForm()">Send Inquiry →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="ft-top">
+    <div class="ft-brand">
+      <div style="display:inline-flex;gap:14px;align-items:center">
+        <div class="nav-hex" style="background:var(--gold)">AES</div>
+        <div class="nav-txt"><span class="brand" style="color:#fff">ADVANTEK</span><span class="sub">Engineering Solutions</span></div>
+      </div>
+      <p>Comprehensive partner for naval engineering — delivering mission-critical solutions for defense, power, and automation. ISO certified · NABL accredited · Made in India 🇮🇳</p>
+    </div>
+    <div class="ft-col"><h4>Capabilities</h4><ul><li><a href="#capabilities">Sea Trials & Power</a></li><li><a href="#capabilities">Defense Innovations</a></li><li><a href="#capabilities">Fabrication</a></li><li><a href="#capabilities">Repair & Maintenance</a></li><li><a href="#capabilities">NABL Calibration</a></li></ul></div>
+    <div class="ft-col"><h4>Projects</h4><ul><li><a href="#projects">Towing Tank Upgrade</a></li><li><a href="#projects">SMB Operations</a></li><li><a href="#projects">Fin Stabilization</a></li><li><a href="#projects">Wake Rack System</a></li><li><a href="#projects">Indigenization</a></li></ul></div>
+    <div class="ft-col"><h4>Partners</h4><ul><li><a href="#">DRDO</a></li><li><a href="#">NSTL</a></li><li><a href="#">Indian Navy</a></li><li><a href="#">L&T Shipbuilding</a></li><li><a href="#">Grip Strapping Solutions</a></li></ul></div>
+  </div>
+  <div class="ft-bottom">
+    <p>© 2024 Advantek Engineering Solutions · All rights reserved · Hyderabad, India</p>
+    <div class="ft-soc"><a href="#" class="soc-btn">in</a><a href="#" class="soc-btn">𝕏</a><a href="#" class="soc-btn">✉</a></div>
+  </div>
+</footer>
+
+<script>
+/* ═══════════════════════════════════
+   DIAMOND BRACKET CURSOR ENGINE
+═══════════════════════════════════ */
+const cTip      = document.getElementById('c-tip');
+const cBrackets = document.getElementById('c-brackets');
+const cOrbit    = document.getElementById('c-orbit');
+const cCanvas   = document.getElementById('c-canvas');
+const ctx       = cCanvas.getContext('2d');
+
+// Resize canvas to fill window
+function resizeCanvas(){
+  cCanvas.width  = window.innerWidth;
+  cCanvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// Mouse positions
+let mx = window.innerWidth/2, my = window.innerHeight/2;
+let bx = mx, by = my;   // brackets (lagged)
+let ox = mx, oy = my;   // orbit (more lagged)
+let prevMx = mx, prevMy = my;
+let isHover = false;
+let bracketAngle = 0;
+
+// Tail trail points
+const tail = [];
+const TAIL_MAX = 28;
+
+document.addEventListener('mousemove', e => {
+  prevMx = mx; prevMy = my;
+  mx = e.clientX; my = e.clientY;
+
+  // Push to tail
+  const speed = Math.hypot(mx - prevMx, my - prevMy);
+  tail.unshift({ x: mx, y: my, life: 1, speed });
+  if(tail.length > TAIL_MAX) tail.pop();
+});
+
+// Hover effect on interactive elements
+const iEls = 'a,button,.cap-card,.proj-card,.srv-tab,.about-card,.partner-nm,.soc-btn,.nd,.h-stat,.nav-btn,.f-submit,.btn-navy,.btn-out,.nav-hex';
+function addHover(el){
+  el.addEventListener('mouseenter', () => {
+    isHover = true;
+    cTip.classList.add('hover');
+    cBrackets.classList.add('hover');
+    cOrbit.classList.add('hover');
+  });
+  el.addEventListener('mouseleave', () => {
+    isHover = false;
+    cTip.classList.remove('hover');
+    cBrackets.classList.remove('hover');
+    cOrbit.classList.remove('hover');
+  });
+}
+document.querySelectorAll(iEls).forEach(addHover);
+
+// Click ripple
+document.addEventListener('click', e => {
+  const r = document.createElement('div');
+  r.className = 'c-ripple';
+  r.style.left = e.clientX + 'px';
+  r.style.top  = e.clientY + 'px';
+  document.body.appendChild(r);
+  setTimeout(() => r.remove(), 600);
+});
+
+// Hide/show on leave/enter
+document.addEventListener('mouseleave', () => {
+  cTip.style.opacity = '0';
+  cBrackets.style.opacity = '0';
+  cOrbit.style.opacity = '0';
+});
+document.addEventListener('mouseenter', () => {
+  cTip.style.opacity = '';
+  cBrackets.style.opacity = '';
+  cOrbit.style.opacity = '';
+});
+
+// Main animation loop
+(function animate(){
+  requestAnimationFrame(animate);
+
+  // Tip: snaps instantly
+  cTip.style.left = mx + 'px';
+  cTip.style.top  = my + 'px';
+
+  // Brackets: slight lag + slow rotation
+  bx += (mx - bx) * 0.18;
+  by += (my - by) * 0.18;
+  bracketAngle += isHover ? 1.2 : 0.4;
+  cBrackets.style.left = bx + 'px';
+  cBrackets.style.top  = by + 'px';
+  cBrackets.style.transform = `translate(-50%,-50%) rotate(${bracketAngle}deg)`;
+
+  // Orbit: more lag
+  ox += (mx - ox) * 0.09;
+  oy += (my - oy) * 0.09;
+  cOrbit.style.left = ox + 'px';
+  cOrbit.style.top  = oy + 'px';
+
+  // Draw velocity tail on canvas
+  ctx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+  tail.forEach((pt, i) => {
+    pt.life -= 0.035;
+    if(pt.life <= 0) return;
+    const next = tail[i + 1];
+    if(!next) return;
+
+    const alpha = pt.life * 0.55;
+    const w = Math.min(pt.speed * 0.15, 2.5) * pt.life;
+
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(next.x, next.y);
+
+    // Gold to navy gradient based on position
+    const grad = ctx.createLinearGradient(pt.x, pt.y, next.x, next.y);
+    grad.addColorStop(0, `rgba(201,162,39,${alpha})`);
+    grad.addColorStop(1, `rgba(0,34,68,${alpha * 0.4})`);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = Math.max(w, 0.5);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  });
+  // Remove dead tail points
+  for(let i = tail.length - 1; i >= 0; i--){
+    if(tail[i].life <= 0) tail.splice(i, 1);
+  }
+})();
+
+/* Navbar scroll */
+const mn=document.getElementById('mainNav');
+window.addEventListener('scroll',()=>{ mn.classList.toggle('scrolled',scrollY>50); updDots(); });
+
+/* Side nav dots */
+const secs=['hero','about','capabilities','projects','services','contact'];
+const dots=document.querySelectorAll('.nd');
+dots.forEach((d,i)=>d.addEventListener('click',()=>s2(secs[i])));
+function updDots(){
+  const sy=scrollY+innerHeight/3;
+  secs.forEach((id,i)=>{
+    const el=document.getElementById(id);
+    if(el&&sy>=el.offsetTop&&sy<el.offsetTop+el.offsetHeight){
+      dots.forEach(d=>d.classList.remove('active'));
+      dots[i].classList.add('active');
+    }
+  });
+}
+function s2(id){ document.getElementById(id)?.scrollIntoView({behavior:'smooth'}); }
+
+/* Scroll reveal */
+const ro=new IntersectionObserver(e=>{e.forEach(en=>{if(en.isIntersecting)en.target.classList.add('vis');});},{threshold:.1});
+document.querySelectorAll('.reveal').forEach(el=>ro.observe(el));
+
+/* Counters */
+function animCount(el){
+  const t=+el.dataset.t, step=t/60; let v=0;
+  const iv=setInterval(()=>{v+=step; if(v>=t){el.textContent=t;clearInterval(iv);}else el.textContent=Math.floor(v);},25);
+}
+const co=new IntersectionObserver(e=>{if(e[0].isIntersecting){document.querySelectorAll('.cu').forEach(animCount);co.disconnect();}},{threshold:.3});
+const hw=document.querySelector('.hero-right'); if(hw) co.observe(hw);
+
+/* Service tabs */
+function srvSw(i){
+  document.querySelectorAll('.srv-tab').forEach((t,j)=>t.classList.toggle('active',j===i));
+  document.querySelectorAll('.srv-content').forEach((c,j)=>c.classList.toggle('active',j===i));
+}
+
+/* Project bar animations */
+const bo=new IntersectionObserver(e=>{e.forEach(en=>{if(en.isIntersecting){en.target.querySelectorAll('.proj-bar').forEach(b=>{const w=b.style.width;b.style.width=0;setTimeout(()=>b.style.width=w,80);});bo.unobserve(en.target);}});},{threshold:.3});
+document.querySelectorAll('.proj-card').forEach(c=>bo.observe(c));
+
+/* Contact form */
+function handleForm(){
+  const n=document.getElementById('cn').value, e=document.getElementById('ce').value;
+  if(!n||!e){alert('Please fill your name and email.');return;}
+  const t=document.getElementById('toast');
+  t.textContent=`Thank you ${n}! We'll reach out shortly.`;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),4000);
+  ['cn','co','ce','cp','cs','cm'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+}
+
+/* Smooth anchor links */
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{e.preventDefault();s2(a.getAttribute('href').slice(1));});
+});
+</script>
+</body>
+</html>
